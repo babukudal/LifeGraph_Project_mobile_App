@@ -1,0 +1,20 @@
+/** Central query caps — ported verbatim from the web app to keep egress in budget. */
+export const QUERY_LIMITS = {
+  publicFeed: 24,
+  followingFeed: 24,
+  followingPreview: 3,
+  exploreProfiles: 60,
+  achievementsList: 80,
+  achievementsPage: 20,
+  timeline: 50,
+  memories: 60,
+  memoryGalleryVisible: 12,
+  activityRecords: 12,
+  activityCelebrations: 8,
+  activityFollowingPosts: 6,
+  publicProfileRecords: 80,
+  publicGalleryProofs: 9,
+  recruiterFeatured: 8,
+  circleCreators: 12,
+  notificationsPerSource: 10,
+} as const;

@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "LifeGraph",
+    "slug": "LifeGraph_app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "lifegraph",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lifegraph.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "LifeGraph needs access to your photos so you can attach proof images to your achievements and set a profile photo.",
+        "NSCameraUsageDescription": "LifeGraph needs camera access so you can capture proof photos for your achievements."
+      }
+    },
+    "android": {
+      "package": "com.lifegraph.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#070a14"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES"]
+    },
+    "web": {
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LifeGraph needs access to your photos so you can attach proof images to your achievements.",
+          "cameraPermission": "LifeGraph needs camera access so you can capture proof photos for your achievements."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#070a14",
+          "image": "./assets/splash.png",
+          "imageWidth": 180,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#22d3ee"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
