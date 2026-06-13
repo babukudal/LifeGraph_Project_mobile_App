@@ -40,5 +40,14 @@ export async function ensureUserProfile(user: User) {
     bio: "Building my growth journey",
   });
 
-  if (insertError) throw insertError;
+  if (insertError) {
+    const { data: createdByTrigger } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (createdByTrigger) return;
+    throw insertError;
+  }
 }

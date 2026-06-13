@@ -25,6 +25,18 @@ export function formatSupabaseError(message: string): string {
     return "Could not reach the server. Check your internet connection and try again.";
   }
   if (
+    lower.includes("row-level security") &&
+    lower.includes("profiles")
+  ) {
+    return "Your account was created. Verify your email, then log in — your profile will be set up automatically.";
+  }
+  if (
+    lower.includes("email not confirmed") ||
+    lower.includes("email address not confirmed")
+  ) {
+    return "Please verify your email before signing in. Check your inbox for the confirmation link.";
+  }
+  if (
     lower.includes("fk_user") ||
     (lower.includes("foreign key") && lower.includes("user"))
   ) {

@@ -16,6 +16,14 @@ export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").replace
   ""
 );
 
+/** Email confirmation + OAuth return URL (web app route). */
+export function getAuthCallbackUrl(redirectPath = "/dashboard") {
+  if (!API_BASE_URL) return undefined;
+  const base = `${API_BASE_URL}/auth/callback`;
+  if (redirectPath === "/dashboard") return base;
+  return `${base}?redirect=${encodeURIComponent(redirectPath)}`;
+}
+
 export function isR2Storage() {
   return STORAGE_PROVIDER === "r2";
 }

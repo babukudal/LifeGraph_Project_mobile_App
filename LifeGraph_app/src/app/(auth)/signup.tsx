@@ -11,6 +11,8 @@ import {
 
 import { Button } from "@/components/ui/Button";
 import { Screen } from "@/components/ui/Screen";
+import { ensureUserProfile } from "@/lib/ensureUserProfile";
+import { getAuthCallbackUrl } from "@/lib/env";
 import { formatSupabaseError } from "@/lib/errorMessage";
 import { supabase } from "@/lib/supabase";
 
@@ -46,25 +48,34 @@ export default function SignupScreen() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
+  const [pendingVerification, setPendingVerification] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function signUp() {
     setMessage("");
+    setSuccess(false);
+    setPendingVerification(false);
     if (!fullName || !email || !password) {
       setMessage("Please fill all fields.");
       return;
     }
+
+    if (password.length < 8) {
+      setMessage("Password must be at least 8 characters.");
+      return;
+    }
+
     setLoading(true);
 
-    const generatedUsername =
-      fullName.toLowerCase().replace(/\s+/g, "-") +
-      "-" +
-      Math.floor(Math.random() * 1000);
+    const emailRedirectTo = getAuthCallbackUrl("/dashboard");
 
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { full_name: fullName } },
+      options: {
+        data: { full_name: fullName },
+        ...(emailRedirectTo ? { emailRedirectTo } : {}),
+      },
     });
 
     if (error) {
@@ -73,24 +84,26 @@ export default function SignupScreen() {
       return;
     }
 
-    if (data.user) {
-      const { error: profileError } = await supabase.from("profiles").insert({
-        id: data.user.id,
-        full_name: fullName,
-        username: generatedUsername,
-        bio: "Building my growth journey",
-      });
-      if (profileError) {
-        setMessage(formatSupabaseError(profileError.message));
-        setLoading(false);
-        return;
+    if (data.session && data.user) {
+      try {
+        await ensureUserProfile(data.user);
+      } catch (profileError) {
+        console.log("Profile setup failed:", profileError);
       }
+      setSuccess(true);
+      setPendingVerification(false);
+      setMessage("Account created. Redirecting to your dashboard...");
+      setLoading(false);
+      setTimeout(() => router.replace("/(app)/dashboard"), 1200);
+      return;
     }
 
     setSuccess(true);
-    setMessage("Account created successfully. Redirecting to login...");
+    setPendingVerification(true);
+    setMessage(
+      "Account created. Check your email and tap the confirmation link before signing in."
+    );
     setLoading(false);
-    setTimeout(() => router.replace("/(auth)/login"), 1200);
   }
 
   return (
@@ -133,7 +146,7 @@ export default function SignupScreen() {
           <Field
             label="Password"
             icon="lock-closed-outline"
-            placeholder="Create password"
+            placeholder="At least 8 characters"
             secureTextEntry
             value={password}
             onChangeText={setPassword}
@@ -160,6 +173,14 @@ export default function SignupScreen() {
               >
                 {message}
               </Text>
+            </View>
+          ) : null}
+
+          {pendingVerification ? (
+            <View className="flex-row justify-center pt-1">
+              <Link href="/(auth)/login" className="text-sm font-black text-primary">
+                Go to login →
+              </Link>
             </View>
           ) : null}
 
