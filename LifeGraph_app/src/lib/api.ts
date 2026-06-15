@@ -122,6 +122,29 @@ export function improveAchievement(input: ImproveAchievementInput) {
   );
 }
 
+export type AutofillFromProofResult = {
+  title: string;
+  type: string;
+  description: string;
+  date: string;
+  lifeStage: string;
+  progressArea: string;
+  memoryType: string;
+  confidence: "high" | "medium" | "low";
+  cacheHit?: boolean;
+};
+
+export function autofillFromProof(input: {
+  imageBase64: string;
+  mimeType: string;
+}) {
+  return postJson<AutofillFromProofResult>(
+    "/api/ai/autofill-from-proof",
+    input,
+    AI_TIMEOUT_MS
+  );
+}
+
 export function generatePortfolioSummary(input: {
   profile: unknown;
   achievements: unknown[];

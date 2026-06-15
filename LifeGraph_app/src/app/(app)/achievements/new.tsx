@@ -11,8 +11,9 @@ import { Input } from "@/components/ui/Input";
 import { Picker } from "@/components/ui/Picker";
 import { Screen } from "@/components/ui/Screen";
 import { useAuth } from "@/context/auth";
-import { improveAchievement } from "@/lib/api";
+import { improveAchievement, autofillFromProof } from "@/lib/api";
 import { hasApiBackend } from "@/lib/env";
+import { imageToAutofillPayload } from "@/lib/imageBase64";
 import { ensureUserProfile } from "@/lib/ensureUserProfile";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { formatDate, toISODate } from "@/lib/format";
@@ -53,6 +54,8 @@ export default function NewAchievementScreen() {
 
   const [image, setImage] = useState<PickedImage | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [autofillLoading, setAutofillLoading] = useState(false);
+  const [autofillApplied, setAutofillApplied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(
@@ -62,9 +65,49 @@ export default function NewAchievementScreen() {
   async function onPickImage() {
     try {
       const picked = await pickImage();
-      if (picked) setImage(picked);
+      if (picked) {
+        setImage(picked);
+        setAutofillApplied(false);
+      }
     } catch (e) {
       setMessage({ text: getErrorMessage(e), ok: false });
+    }
+  }
+
+  async function onAutofillFromPhoto() {
+    if (!image || autofillLoading) return;
+    if (!hasApiBackend()) {
+      setMessage({
+        text: "Set EXPO_PUBLIC_API_BASE_URL to use auto-fill.",
+        ok: false,
+      });
+      return;
+    }
+
+    setAutofillLoading(true);
+    setMessage(null);
+    try {
+      const payload = await imageToAutofillPayload(image);
+      const result = await autofillFromProof(payload);
+      setTitle(result.title || title);
+      setType(result.type || type);
+      setDescription(result.description || description);
+      if (result.date) setDate(result.date);
+      if (result.lifeStage) setLifeStage(result.lifeStage);
+      if (result.progressArea) setProgressArea(result.progressArea);
+      if (result.memoryType) setMemoryType(result.memoryType);
+      setAutofillApplied(true);
+      setMessage({
+        text:
+          result.confidence === "high"
+            ? "Fields auto-filled from your photo. Review before saving."
+            : "Auto-fill applied — please review before saving.",
+        ok: true,
+      });
+    } catch (e) {
+      setMessage({ text: getErrorMessage(e, "Auto-fill failed."), ok: false });
+    } finally {
+      setAutofillLoading(false);
     }
   }
 
@@ -100,6 +143,14 @@ export default function NewAchievementScreen() {
       return;
     }
     if (!user) return;
+
+    if (autofillApplied && !image) {
+      setMessage({
+        text: "This moment was auto-filled from a photo — re-attach the proof image before saving.",
+        ok: false,
+      });
+      return;
+    }
 
     setSaving(true);
     setMessage(null);
@@ -282,7 +333,10 @@ export default function NewAchievementScreen() {
                 contentFit="cover"
               />
               <Pressable
-                onPress={() => setImage(null)}
+                onPress={() => {
+                  setImage(null);
+                  setAutofillApplied(false);
+                }}
                 className="mt-2 flex-row items-center gap-1.5 self-start"
               >
                 <Ionicons name="trash-outline" size={14} color="#f87171" />
@@ -296,6 +350,19 @@ export default function NewAchievementScreen() {
             icon={<Ionicons name="image-outline" size={18} color="#f8fafc" />}
             onPress={onPickImage}
           />
+          {image && hasApiBackend() ? (
+            <View className="mt-3">
+              <Button
+                label={
+                  autofillLoading ? "Reading your certificate…" : "Auto-fill from photo"
+                }
+                variant="secondary"
+                loading={autofillLoading}
+                icon={<Ionicons name="sparkles" size={18} color="#22d3ee" />}
+                onPress={onAutofillFromPhoto}
+              />
+            </View>
+          ) : null}
           {image ? (
             <View className="mt-4">
               <Picker

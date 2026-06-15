@@ -18,7 +18,7 @@ import { formatDate, toISODate } from "@/lib/format";
 import { getLifeStageColor, getLifeStageLabel } from "@/lib/lifeStages";
 import { getMemoryTypeLabel } from "@/lib/memoryEngine";
 import { getProgressAreaLabel } from "@/lib/progressAreas";
-import { deleteProof } from "@/lib/storage";
+import { deleteProof, pickImage, uploadProof, type PickedImage } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { RECORD_VISIBILITY, getVisibilityDescription } from "@/lib/visibilityEngine";
 import type { Achievement } from "@/types";
@@ -49,6 +49,7 @@ export default function AchievementDetailScreen() {
     date: toISODate(new Date()),
   });
   const [showDate, setShowDate] = useState(false);
+  const [editProofImage, setEditProofImage] = useState<PickedImage | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -97,6 +98,16 @@ export default function AchievementDetailScreen() {
       date: item.date || toISODate(new Date()),
     });
     setEditing(true);
+    setEditProofImage(null);
+  }
+
+  async function onPickEditProof() {
+    try {
+      const picked = await pickImage();
+      if (picked) setEditProofImage(picked);
+    } catch (e) {
+      setError(getErrorMessage(e));
+    }
   }
 
   async function saveEdit() {
@@ -104,13 +115,35 @@ export default function AchievementDetailScreen() {
       setError("Title is required.");
       return;
     }
-    await update({
-      title: draft.title.trim(),
-      type: draft.type || null,
-      description: draft.description.trim() || null,
-      date: draft.date,
-    });
-    setEditing(false);
+    if (!user || !item) return;
+
+    setSaving(true);
+    setError("");
+
+    try {
+      const patch: Partial<Achievement> = {
+        title: draft.title.trim(),
+        type: draft.type || null,
+        description: draft.description.trim() || null,
+        date: draft.date,
+      };
+
+      if (editProofImage) {
+        const uploaded = await uploadProof(editProofImage, user.id);
+        patch.proof_url = uploaded.path;
+        patch.proof_thumb_url = uploaded.proof_thumb_url ?? null;
+        patch.proof_medium_url = uploaded.proof_medium_url ?? null;
+        patch.proof_visibility = item.proof_visibility || "private";
+      }
+
+      await update(patch);
+      setEditProofImage(null);
+      setEditing(false);
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   }
 
   function confirmDelete() {
@@ -255,6 +288,27 @@ export default function AchievementDetailScreen() {
             placeholder="Tell the story behind this moment"
             multiline
           />
+          {!hasProof || editProofImage ? (
+            <Card className="p-4">
+              <Text className="mb-2 text-xs font-extrabold uppercase tracking-widest text-muted">
+                {hasProof ? "Replace proof" : "Attach proof"}
+              </Text>
+              {editProofImage ? (
+                <Text className="mb-3 text-sm text-primary">
+                  Selected: {editProofImage.fileName}
+                </Text>
+              ) : (
+                <Text className="mb-3 text-sm text-muted">
+                  Add a certificate or photo so this moment is proof-backed.
+                </Text>
+              )}
+              <Button
+                label={editProofImage ? "Change image" : "Choose proof image"}
+                variant="secondary"
+                onPress={onPickEditProof}
+              />
+            </Card>
+          ) : null}
           <Button label="Save changes" loading={saving} onPress={saveEdit} />
         </View>
       ) : (
